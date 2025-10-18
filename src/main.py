@@ -19,36 +19,43 @@ from .config.constants import (
 from .config.settings import (
     DEBUG_LEVEL, DEBUG_LOW, DEBUG_HIGH, DEBUG_TIME,
     SAVE_IMAGES, SAVE_ANNOTATED_IMAGES,
-    ARDUINO_PORT, CAMERA_DEVICE,
+    ARDUINO_PORT, CAMERA_DEVICE, AI_STRATEGY,
     motion_history, last_missed_sprite_detection_time
 )
 from .vision import ThreadedVideoCapture, RobotronDetector, detect_missed_sprites, save_annotation_file
-from .ai import choose_outputs
+from .ai.strategies import get_strategy
 from .control import Output
 
 
-def main(arduino_port: str = None, camera_device: int = None):
+def main(arduino_port: str = None, camera_device: int = None, ai_strategy: str = None):
     """
     Main function to run the Robotron AI controller.
 
     Args:
         arduino_port: Serial port for Arduino communication (default from settings)
         camera_device: Camera device index (default from settings)
+        ai_strategy: AI strategy to use ('default' or 'expert_fsm_v6', default from settings)
     """
     # Use defaults from settings if not provided
     if arduino_port is None:
         arduino_port = ARDUINO_PORT
     if camera_device is None:
         camera_device = CAMERA_DEVICE
+    if ai_strategy is None:
+        ai_strategy = AI_STRATEGY
 
     if DEBUG_LEVEL >= DEBUG_HIGH:
         print("Starting Robotron AI Controller")
+        print(f"AI Strategy: {ai_strategy}")
         print(f"Arduino port: {arduino_port}")
         print(f"Camera device: {camera_device}")
 
-    # Initialize player position
-    player_x = CENTER_X
-    player_y = CENTER_Y
+    # Initialize AI strategy
+    start_time = time.time()
+    strategy = get_strategy(ai_strategy)
+    end_time = time.time()
+    if DEBUG_TIME != INVALID:
+        print(f"AI strategy '{ai_strategy}' initialization took {(end_time - start_time) * 1000:.2f} ms")
 
     # Initialize video capture
     start_time = time.time()
@@ -166,7 +173,6 @@ def main(arduino_port: str = None, camera_device: int = None):
 
                 if DEBUG_LEVEL >= DEBUG_LOW:
                     print(f"Objects detected: {len(data)}")
-                    print(f"Player position: x={player_x:.1f} y={player_y:.1f}")
 
                 if DEBUG_LEVEL >= DEBUG_HIGH:
                     print(f"Objects: {data}")
@@ -191,35 +197,27 @@ def main(arduino_port: str = None, camera_device: int = None):
                 if len(data) == 0:
                     empty_frame_count += 1
                     if empty_frame_count == MOTION_HISTORY_SIZE:
-                        player_x = CENTER_X
-                        player_y = CENTER_Y
                         motion_history.clear()
+                        strategy.reset()  # Reset strategy state
                         print(f"No objects detected for {MOTION_HISTORY_SIZE} frames, "
-                              f"resetting player position")
+                              f"resetting strategy state")
                     if empty_frame_count > MOTION_HISTORY_SIZE:
                         print(f"No objects detected for {empty_frame_count} frames")
                 else:
                     empty_frame_count = 0
 
-                # Get AI decision
+                # Get AI decision using selected strategy
                 start_time = time.time()
-                move, shoot, player_x, player_y, player_found = choose_outputs(
-                    data, player_x, player_y
-                )
+                move, shoot = strategy.decide(data)
                 end_time = time.time()
                 if DEBUG_TIME != INVALID:
                     print(f"AI decision took {(end_time - start_time) * 1000:.2f} ms")
 
                 if DEBUG_LEVEL >= DEBUG_LOW:
-                    print(f"Decision: move={move}, shoot={shoot}, "
-                          f"player_found={player_found}")
+                    print(f"Decision: move={move}, shoot={shoot}")
 
                 # Send control output
                 start_time = time.time()
-                if player_found == False:
-                    if DEBUG_LEVEL >= DEBUG_LOW:
-                        print("Player not found - staying in place")
-                    move = STAY
                 output.move_and_shoot(move, shoot)
                 end_time = time.time()
                 if DEBUG_TIME != INVALID:

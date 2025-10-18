@@ -59,7 +59,30 @@ export ARDUINO_PORT="/dev/ttyACM0"
 
 # Camera device index (default: 0)
 export CAMERA_DEVICE=0
+
+# AI Strategy (default: 'default', options: 'default', 'expert_fsm_v6')
+export AI_STRATEGY="expert_fsm_v6"
 ```
+
+### AI Strategies
+
+The system supports multiple AI strategies:
+
+**`default`** - Original AI from refactored yolo_detect.py
+- Priority-based decision making
+- Threat assessment with motion tracking
+- Pathfinding and collision avoidance
+- Civilian rescue logic
+
+**`expert_fsm_v6`** - Advanced FSM with entity tracking
+- Goal-oriented planning (commits to targets, not actions)
+- Trajectory prediction for bullets
+- Perpendicular bullet dodging
+- Lead shots for moving enemies
+- Escape corridor planning
+- Proactive threat avoidance
+
+Select a strategy by setting the `AI_STRATEGY` environment variable or editing `src/config/settings.py`
 
 ### Settings File
 

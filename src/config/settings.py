@@ -54,6 +54,15 @@ PROJECT_ROOT = Path(__file__).parent.parent.parent
 WEIGHTS_PATH = PROJECT_ROOT / "weights" / "best_11_1500.pt"
 
 # =============================================================================
+# AI STRATEGY CONFIGURATION
+# =============================================================================
+
+# AI Strategy to use: 'default' or 'expert_fsm_v6'
+# - 'default': Original AI from refactored yolo_detect.py
+# - 'expert_fsm_v6': Advanced FSM with entity tracking and trajectory prediction
+AI_STRATEGY = os.environ.get("AI_STRATEGY", "default")
+
+# =============================================================================
 # GLOBAL STATE TRACKING
 # =============================================================================
 
